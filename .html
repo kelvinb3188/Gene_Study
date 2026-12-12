@@ -6,7 +6,6 @@
   <title>CCNA 200-301 Study Portal | Vol. 1 &amp; Vol. 2</title>
   <style>
     :root {
-      /* Vivid Dark Mode (Default) */
       --bg-primary: #070b14;
       --bg-secondary: #0f172a;
       --bg-card: #162038;
@@ -17,7 +16,6 @@
       --accent-purple: #9b5de5;
       --accent-pink: #f15bb5;
       --accent-amber: #fee440;
-      --accent-blue: #00bbf9;
       --correct-bg: rgba(0, 245, 212, 0.14);
       --correct-border: #00f5d4;
       --wrong-bg: rgba(241, 91, 181, 0.14);
@@ -39,7 +37,6 @@
       --accent-purple: #7c3aed;
       --accent-pink: #db2777;
       --accent-amber: #d97706;
-      --accent-blue: #2563eb;
       --correct-bg: rgba(2, 132, 199, 0.12);
       --correct-border: #0284c7;
       --wrong-bg: rgba(219, 39, 119, 0.12);
@@ -47,7 +44,6 @@
       --border-subtle: #cbd5e1;
     }
 
-    /* High Contrast Accessibility Mode */
     body.high-contrast {
       --bg-primary: #000000 !important;
       --bg-secondary: #000000 !important;
@@ -60,7 +56,6 @@
       --border-subtle: #ffffff !important;
     }
 
-    /* Dyslexia-Friendly Spacing & Font Mode */
     body.dyslexia-font * {
       font-family: "Comic Sans MS", "OpenDyslexic", Verdana, sans-serif !important;
       letter-spacing: 0.06em !important;
@@ -85,7 +80,6 @@
       padding-bottom: 64px;
     }
 
-    /* Skip Link for Keyboard Accessibility */
     .skip-link {
       position: absolute;
       top: -48px;
@@ -102,7 +96,6 @@
       top: 12px;
     }
 
-    /* Sticky Top Navigation & Controls */
     header {
       background: var(--bg-secondary);
       border-bottom: 1px solid var(--border-subtle);
@@ -183,7 +176,6 @@
       padding: 10px 18px;
     }
 
-    /* Top-Right Accessibility Panel */
     .a11y-panel {
       display: flex;
       flex-wrap: wrap;
@@ -215,14 +207,12 @@
       border-color: var(--accent-cyan);
     }
 
-    /* Main Content Container */
     main {
       max-width: 920px;
       margin: 26px auto;
       padding: 0 20px;
     }
 
-    /* Student Study Buddy Banner */
     .student-banner {
       background: var(--bg-card);
       border-left: 4px solid var(--accent-purple);
@@ -239,7 +229,6 @@
       flex-shrink: 0;
     }
 
-    /* Live Exam HUD */
     .hud {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -285,7 +274,6 @@
       transition: width 0.35s ease;
     }
 
-    /* Question Card */
     .question-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -354,7 +342,6 @@
       color: var(--accent-pink);
     }
 
-    /* Instant Explanation Box */
     .feedback-box {
       margin-top: 20px;
       padding: 18px 20px;
@@ -390,7 +377,6 @@
       align-items: center;
     }
 
-    /* Results & Flashcards Section */
     #results-view {
       display: none;
     }
@@ -476,3 +462,77 @@
   </style>
 </head>
 <body>
+
+  <a href="#main-content" class="skip-link">Skip to Exam Content</a>
+  <canvas id="confetti-canvas"></canvas>
+
+  <header>
+    <div class="brand">
+      <h1>CCNA 200-301 Study Simulator</h1>
+      <span>Refs: Vol. 1 (ISBN 9780138214951) &amp; Vol. 2 (ISBN 0-13-822139-1)</span>
+    </div>
+
+    <div class="top-controls">
+      <select id="exam-select" aria-label="Select which exam or volume to study for" onchange="loadExam()">
+        <option value="ALL">Full CCNA 200-301 Exam: Vol. 1 + Vol. 2 (100 Qs)</option>
+        <option value="VOL1_ONLY">Volume 1 Focus (ISBN 9780138214951) — Switching &amp; Routing (100 Qs)</option>
+        <option value="VOL2_ONLY">Volume 2 Focus (ISBN 0-13-822139-1) — Services, Security &amp; Automation (100 Qs)</option>
+        <option value="NETWORK_FUNDAMENTALS">Domain 1.0: Network Fundamentals (Vol. 1)</option>
+        <option value="NETWORK_ACCESS">Domain 2.0: Network Access, VLANs &amp; STP (Vol. 1)</option>
+        <option value="IP_CONNECTIVITY">Domain 3.0: IP Connectivity, Subnetting &amp; OSPF (Vol. 1)</option>
+        <option value="IPV6">Domain 3.5: IPv6 Addressing &amp; NDP (Vol. 1)</option>
+        <option value="IP_SERVICES">Domain 4.0: IP Services — NAT, NTP, Syslog, QoS, HSRP (Vol. 2)</option>
+        <option value="SECURITY_FUNDAMENTALS">Domain 5.0: Security — ACLs, Port Security, DAI, WPA3 (Vol. 2)</option>
+        <option value="AUTOMATION">Domain 6.0: Automation, SDN, REST APIs &amp; JSON (Vol. 2)</option>
+      </select>
+
+      <button id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle Dark or Light Mode">
+        ☀️ Light Mode
+      </button>
+
+      <div class="a11y-panel" role="region" aria-label="Accessibility Controls">
+        <span class="a11y-label">A11Y:</span>
+        <button class="a11y-btn" onclick="adjustFontSize(-0.1)" title="Decrease Font Size" aria-label="Decrease Font Size">A-</button>
+        <button class="a11y-btn" onclick="adjustFontSize(0.1)" title="Increase Font Size" aria-label="Increase Font Size">A+</button>
+        <button class="a11y-btn" id="btn-contrast" onclick="toggleHighContrast()" title="Toggle High Contrast" aria-label="Toggle High Contrast">Contrast</button>
+        <button class="a11y-btn" id="btn-dyslexia" onclick="toggleDyslexiaFont()" title="Toggle Dyslexia-Friendly Font" aria-label="Toggle Dyslexia-Friendly Font">Dyslexia</button>
+        <button class="a11y-btn" onclick="speakQuestion()" title="Read Question Aloud" aria-label="Read Question Aloud">🔊 Read</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="student-banner" role="status">
+      <div class="avatar">🎧</div>
+      <div>
+        <strong>Study Buddy Mode (Fellow CCNA 200-301 Candidate):</strong>
+        <p id="student-note" style="font-size: 0.92rem; color: var(--text-secondary);">
+          "I've got both Odom Cert Guides open—Vol. 1 (ISBN 9780138214951) and Vol. 2 (ISBN 0-13-822139-1)! Let's knock out all 100 randomized questions, and every missed question automatically becomes a flashcard with the exact chapter reference at the end!"
+        </p>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-card">
+        <div class="val" id="hud-progress">1 / 100</div>
+        <div class="lbl">Question</div>
+      </div>
+      <div class="hud-card">
+        <div class="val" id="hud-correct" style="color: var(--accent-cyan);">0</div>
+        <div class="lbl">Correct</div>
+      </div>
+      <div class="hud-card">
+        <div class="val" id="hud-wrong" style="color: var(--accent-pink);">0</div>
+        <div class="lbl">Missed</div>
+      </div>
+      <div class="hud-card">
+        <div class="val" id="hud-pct" style="color: var(--accent-amber);">0%</div>
+        <div class="lbl">Live Score</div>
+      </div>
+    </div>
+
+    <div class="progress-bar-wrap" aria-hidden="true">
+      <div class="progress-bar-fill" id="progress-bar"></div>
+    </div>
+
+    <section
