@@ -1,405 +1,352 @@
 /**
- * Cisco CCNA 200-301 Study Portal - Server Side (.gs)
- * Reference: CCNA 200-301 Official Cert Guide, Volume 1, 2nd Ed. (ISBN: 9780138214951)
+ * ============================================================================
+ * Cisco CCNA 200-301 Study Portal - Server-Side Google Apps Script (Code.gs)
+ * ============================================================================
+ * Deployment URL:
+ *   https://script.google.com/macros/s/AKfycbyiVpVxHKDPK7OqkflpEJn4bHzsNDkxPHjKDWw0z3_0PPoXQy2U1fSHXRI3TmchvRyi/exec
+ *
+ * Textbook References:
+ *   - Volume 1, 2nd Ed.: ISBN 978-0-13-821495-1 (Wendell Odom)
+ *   - Volume 2, 2nd Ed.: ISBN 0-13-822139-1 / 978-0-13-822139-3 (Wendell Odom)
+ * ============================================================================
  */
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'questions') {
+    const track = e.parameter.track || 'ALL';
+    const questions = getExamQuestions(track);
+    return ContentService
+      .createTextOutput(JSON.stringify(questions))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('CCNA 200-301 Study Portal | Exam Simulator')
+    .setTitle('CCNA 200-301 Study Portal | Vol. 1 & Vol. 2')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-/**
- * Returns the randomized, non-repeating 100-question pool for the selected exam track.
- */
 function getExamQuestions(examTrack) {
   const coreBank = getCoreQuestionBank();
-  
-  // Filter by exam track if not "All Domains"
-  let filtered = examTrack === 'ALL' 
-    ? coreBank.slice() 
-    : coreBank.filter(q => q.domain === examTrack);
+  let filtered;
 
-  // Ensure at least 100 unique questions by generating procedural subnetting/networking labs
-  // mapped directly to ISBN 9780138214951 chapters so no question is ever repeated.
-  const generated = generateProceduralQuestions(100 - filtered.length, examTrack);
-  let fullPool = filtered.concat(generated);
+  if (!examTrack || examTrack === 'ALL') {
+    filtered = coreBank.slice();
+  } else if (examTrack === 'VOL1_ONLY') {
+    filtered = coreBank.filter(function (q) { return q.volume === 1; });
+  } else if (examTrack === 'VOL2_ONLY') {
+    filtered = coreBank.filter(function (q) { return q.volume === 2; });
+  } else {
+    filtered = coreBank.filter(function (q) { return q.domain === examTrack; });
+  }
 
-  // Fisher-Yates Shuffle for true randomization
+  const usedQuestions = new Set(filtered.map(function (q) { return q.question; }));
+  const needed = Math.max(0, 100 - filtered.length);
+  const generated = generateProceduralQuestions(needed, examTrack, usedQuestions);
+  const fullPool = filtered.concat(generated);
+
+  // Fisher-Yates unbiased shuffle
   for (let i = fullPool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [fullPool[i], fullPool[j]] = [fullPool[j], fullPool[i]];
+    const temp = fullPool[i];
+    fullPool[i] = fullPool[j];
+    fullPool[j] = temp;
   }
 
   return fullPool.slice(0, 100);
 }
 
-/**
- * Curated Core Questions mapped to ISBN 978-0-13-821495-1 (Odom, Vol 1, 2nd Ed.)
- */
 function getCoreQuestionBank() {
   return [
+    // ================= VOLUME 1 (ISBN 978-0-13-821495-1) =================
     {
-      id: "Q001",
+      id: "V1-001",
+      volume: 1,
       domain: "NETWORK_FUNDAMENTALS",
-      question: "Which OSI layer is responsible for logical addressing, path determination, and routing packets across different networks?",
+      question: "Which OSI layer is responsible for logical addressing, path determination, and routing packets across different subnets?",
       options: ["Data Link Layer (Layer 2)", "Network Layer (Layer 3)", "Transport Layer (Layer 4)", "Session Layer (Layer 5)"],
       answer: 1,
-      explanation: "The Network Layer (Layer 3) uses logical addresses (IPv4/IPv6) and routing protocols to forward packets between distinct subnets.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part I, Chapter 1: Introduction to TCP/IP Networking (OSI & TCP/IP Models)"
+      explanation: "The Network Layer (Layer 3) uses logical IPv4/IPv6 addresses and routing tables to forward packets between distinct networks.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part I, Chapter 1: Introduction to TCP/IP Networking"
     },
     {
-      id: "Q002",
+      id: "V1-002",
+      volume: 1,
       domain: "NETWORK_FUNDAMENTALS",
-      question: "What is the standard length of an Ethernet MAC address, and how are its two halves structured?",
+      question: "How are the 48 bits of a standard Ethernet MAC address structured?",
       options: [
-        "32 bits; 16-bit Network ID and 16-bit Host ID",
-        "48 bits; 24-bit OUI (Organizationally Unique Identifier) and 24-bit Vendor Assigned",
-        "64 bits; 32-bit OUI and 32-bit Interface ID",
-        "128 bits; 64-bit Global Prefix and 64-bit EUI-64"
+        "16-bit Network ID and 32-bit Host ID",
+        "24-bit OUI (Organizationally Unique Identifier) and 24-bit Vendor-Assigned NIC value",
+        "32-bit OUI and 16-bit Interface ID",
+        "24-bit VLAN ID and 24-bit Switch Port ID"
       ],
       answer: 1,
-      explanation: "Ethernet MAC addresses are 48-bit (6-byte) hexadecimal values. The first 24 bits represent the IEEE-assigned OUI, and the last 24 bits are uniquely assigned by the NIC vendor.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part I, Chapter 2: Fundamentals of Ethernet LANs"
+      explanation: "Ethernet MAC addresses are 48 bits (6 bytes): the first 24 bits identify the manufacturer (OUI) assigned by IEEE, and the last 24 bits are uniquely assigned by the vendor.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part I, Chapter 2: Fundamentals of Ethernet LANs"
     },
     {
-      id: "Q003",
+      id: "V1-003",
+      volume: 1,
+      domain: "NETWORK_FUNDAMENTALS",
+      question: "Which UTP Ethernet cable type connects a PC's RJ-45 NIC directly to a standard switch Ethernet port when Auto-MDIX is disabled?",
+      options: ["Crossover UTP cable", "Straight-through UTP cable", "Rollover console cable", "Single-mode LC fiber patch cable"],
+      answer: 1,
+      explanation: "PCs transmit on pins 1 & 2 and receive on pins 3 & 6, while switches receive on pins 1 & 2 and transmit on pins 3 & 6—requiring a straight-through cable.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part I, Chapter 2: Fundamentals of Ethernet LANs"
+    },
+    {
+      id: "V1-004",
+      volume: 1,
+      domain: "NETWORK_FUNDAMENTALS",
+      question: "Which TCP mechanism guarantees reliable byte-stream delivery by requiring acknowledgments and retransmitting unacknowledged segments?",
+      options: [
+        "Positive Acknowledgment with Retransmission (PAR) and Sliding Windowing",
+        "CSMA/CD Collision Avoidance",
+        "UDP Checksum Verification",
+        "ICMP Echo Request/Reply"
+      ],
+      answer: 0,
+      explanation: "TCP uses sequence numbers, acknowledgment numbers, and sliding window flow control to detect dropped segments and retransmit them reliably.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part I, Chapter 1: Introduction to TCP/IP Networking"
+    },
+    {
+      id: "V1-005",
+      volume: 1,
+      domain: "NETWORK_FUNDAMENTALS",
+      question: "Which Cisco IOS CLI command saves the active configuration in RAM into non-volatile memory so it persists after a reload?",
+      options: ["copy startup-config running-config", "copy running-config startup-config", "write erase", "show running-config"],
+      answer: 1,
+      explanation: "'copy running-config startup-config' (or 'write memory') writes the active configuration from volatile RAM into NVRAM.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part I, Chapter 4: Using the Command-Line Interface"
+    },
+    {
+      id: "V1-006",
+      volume: 1,
       domain: "NETWORK_ACCESS",
-      question: "How does a Layer 2 Ethernet switch populate its MAC address table?",
+      question: "How does a Layer 2 Ethernet switch dynamically populate its MAC address table?",
       options: [
         "By inspecting the destination MAC address of incoming frames",
-        "By sending periodic ARP broadcasts out all active ports",
         "By inspecting the source MAC address of incoming frames and recording the ingress port",
-        "By exchanging CDP/LLDP neighbor tables with connected hosts"
+        "By sending periodic ARP broadcasts out all trunk ports",
+        "By reading Layer 3 IP headers on incoming packets"
       ],
-      answer: 2,
-      explanation: "Switches dynamically learn MAC addresses by examining the Source MAC address of every incoming Ethernet frame and mapping it to the port on which the frame arrived.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 5: Analyzing Ethernet LAN Switching"
+      answer: 1,
+      explanation: "A switch examines the Source MAC address of every incoming Ethernet frame and maps it to the ingress interface.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part II, Chapter 5: Analyzing Ethernet LAN Switching"
     },
     {
-      id: "Q004",
+      id: "V1-007",
+      volume: 1,
       domain: "NETWORK_ACCESS",
-      question: "Which IEEE 802.1Q field adds 4 bytes to an Ethernet header to identify VLAN membership?",
-      options: ["Type/Length field", "802.1Q Tag Header (TPID 0x8100 + 12-bit VLAN ID)", "Frame Check Sequence (FCS)", "Preamble"],
+      question: "How many bytes does an IEEE 802.1Q VLAN tag add to an Ethernet frame header, and how many bits are allocated for the VLAN ID?",
+      options: ["2 bytes; 8-bit VLAN ID", "4 bytes; 12-bit VLAN ID", "8 bytes; 16-bit VLAN ID", "4 bytes; 24-bit VLAN ID"],
       answer: 1,
-      explanation: "802.1Q trunking inserts a 4-byte tag between the Source MAC and Type fields containing a 16-bit TPID (0x8100), 3-bit PCP, 1-bit DEI, and 12-bit VLAN ID (supporting up to 4,096 VLANs).",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 8: Implementing Ethernet Virtual LANs"
+      explanation: "802.1Q inserts a 4-byte tag containing a 16-bit TPID (0x8100), 3-bit PCP, 1-bit DEI, and a 12-bit VLAN ID (allowing up to 4,096 VLANs).",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part II, Chapter 8: Implementing Ethernet Virtual LANs"
     },
     {
-      id: "Q005",
+      id: "V1-008",
+      volume: 1,
       domain: "NETWORK_ACCESS",
-      question: "In Rapid Spanning Tree Protocol (RSTP / 802.1w), which port role provides an immediate backup path to the root bridge if the current Root Port fails?",
-      options: ["Designated Port", "Backup Port", "Alternate Port", "Disabled Port"],
+      question: "In Rapid Spanning Tree Protocol (RSTP / 802.1w), which port role provides an immediate backup path to the root bridge if the active Root Port fails?",
+      options: ["Designated Port", "Backup Port", "Alternate Port", "Edge Port"],
       answer: 2,
-      explanation: "In RSTP, an Alternate Port receives superior BPDUs from another switch and serves as an immediate standby replacement for the Root Port without waiting for forward-delay timers.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 9: Spanning Tree Protocol Concepts"
+      explanation: "An Alternate Port receives superior BPDUs from a neighbor switch and acts as an immediate warm-standby replacement for the Root Port.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part II, Chapter 9: Spanning Tree Protocol Concepts"
     },
     {
-      id: "Q006",
+      id: "V1-009",
+      volume: 1,
+      domain: "NETWORK_ACCESS",
+      question: "Which IEEE standard defines open-standard Link Aggregation (LACP) for bundling physical switch ports into an EtherChannel?",
+      options: ["IEEE 802.1Q", "IEEE 802.1X", "IEEE 802.3ad / 802.1AX", "IEEE 802.1w"],
+      answer: 2,
+      explanation: "LACP (IEEE 802.3ad / 802.1AX) is the vendor-neutral link aggregation protocol using Active and Passive modes, unlike Cisco-proprietary PAgP.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part II, Chapter 10: Implementing EtherChannel"
+    },
+    {
+      id: "V1-010",
+      volume: 1,
+      domain: "NETWORK_ACCESS",
+      question: "Which Spanning Tree feature allows an access port connected to an end workstation to transition immediately to Forwarding without waiting 30 seconds?",
+      options: ["BPDU Guard", "Root Guard", "PortFast", "Loop Guard"],
+      answer: 2,
+      explanation: "PortFast bypasses the Listening and Learning states on access ports connected to end hosts, preventing DHCP timeouts during OS startup.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part II, Chapter 10: Implementing Ethernet Virtual LANs & STP"
+    },
+    {
+      id: "V1-011",
+      volume: 1,
       domain: "IP_CONNECTIVITY",
-      question: "Which command configures a floating static route to 10.20.0.0/16 via next-hop 192.168.1.2 that acts as a backup to OSPF (AD 110)?",
+      question: "Which static route command configures a floating static route to 10.50.0.0/16 via 192.168.1.2 that takes over only if OSPF (AD 110) fails?",
       options: [
-        "ip route 10.20.0.0 255.255.0.0 192.168.1.2 90",
-        "ip route 10.20.0.0 255.255.0.0 192.168.1.2 120",
-        "ip route 10.20.0.0 255.255.0.0 192.168.1.2 1",
-        "ip route 10.20.0.0 255.255.0.0 192.168.1.2 110"
+        "ip route 10.50.0.0 255.255.0.0 192.168.1.2 90",
+        "ip route 10.50.0.0 255.255.0.0 192.168.1.2 120",
+        "ip route 10.50.0.0 255.255.0.0 192.168.1.2 1",
+        "ip route 10.50.0.0 255.255.0.0 192.168.1.2 110"
       ],
       answer: 1,
-      explanation: "A floating static route must have an Administrative Distance (AD) higher than the primary routing protocol. Since OSPF has an AD of 110, setting the static route AD to 120 keeps it out of the routing table until OSPF fails.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part IV, Chapter 16: Configuring IPv4 Static and Connected Routes"
+      explanation: "A floating static route requires an Administrative Distance higher than the primary routing protocol (OSPF = 110). Setting AD to 120 keeps it inactive until OSPF routes fail.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part IV, Chapter 16: Configuring IPv4 Static and Connected Routes"
     },
     {
-      id: "Q007",
+      id: "V1-012",
+      volume: 1,
       domain: "IP_CONNECTIVITY",
-      question: "Which two OSPF neighbor states represent full adjacency versus two-way bidirectional communication on a broadcast multiaccess segment (DR/BDR election)?",
-      options: ["INIT and EXSTART", "2-WAY and FULL", "LOADING and EXCHANGE", "DOWN and ATTEMPT"],
-      answer: 1,
-      explanation: "DROTHER routers on an Ethernet segment reach the 2-WAY state with each other after DR/BDR election, while all routers reach the FULL state with the DR and BDR.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part V, Chapter 19: Understanding OSPF Concepts"
+      question: "What is the default Administrative Distance (AD) of an internal EIGRP route compared to an OSPF route in Cisco IOS?",
+      options: ["EIGRP: 90, OSPF: 110", "EIGRP: 110, OSPF: 90", "EIGRP: 100, OSPF: 120", "EIGRP: 1, OSPF: 115"],
+      answer: 0,
+      explanation: "Cisco IOS defaults to AD 90 for Internal EIGRP, 110 for OSPF, 115 for IS-IS, and 120 for RIP.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part IV, Chapter 16: Configuring IPv4 Static and Connected Routes"
     },
     {
-      id: "Q008",
+      id: "V1-013",
+      volume: 1,
       domain: "IP_CONNECTIVITY",
-      question: "How does a router select the best route when multiple routing protocols advertise the exact same prefix length?",
-      options: [
-        "Lowest metric value across protocols",
-        "Lowest Administrative Distance (AD)",
-        "Highest interface bandwidth",
-        "Most recently learned route"
-      ],
+      question: "Which two OSPF neighbor states represent full database adjacency vs. bidirectional hello communication between two DROTHER routers on an Ethernet segment?",
+      options: ["INIT and EXSTART", "FULL and 2-WAY", "LOADING and EXCHANGE", "DOWN and ATTEMPT"],
       answer: 1,
-      explanation: "Metrics cannot be compared across different routing protocols. When prefix lengths match identically, IOS compares Administrative Distance (AD) and installs the route from the source with the lowest AD.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part IV, Chapter 17: IPv4 Routing in the LAN"
+      explanation: "DROTHER routers on a broadcast segment remain in the 2-WAY state with each other while forming FULL adjacencies with the DR and BDR.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part V, Chapter 19: Understanding OSPF Concepts"
     },
     {
-      id: "Q009",
+      id: "V1-014",
+      volume: 1,
       domain: "IPV6",
       question: "Which IPv6 address prefix identifies a Link-Local unicast address?",
       options: ["2000::/3", "FC00::/7", "FE80::/10", "FF00::/8"],
       answer: 2,
-      explanation: "IPv6 Link-Local addresses always begin with FE80::/10 and are mandatory on every IPv6-enabled interface for local link communication, NDP, and routing protocol next-hops.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part VI, Chapter 23: IPv6 Addressing and Subnetting"
+      explanation: "Link-Local IPv6 addresses begin with FE80::/10 and are mandatory on IPv6 interfaces for local link communication, NDP, and routing next-hops.",
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part VI, Chapter 23: IPv6 Addressing and Subnetting"
     },
     {
-      id: "Q010",
+      id: "V1-015",
+      volume: 1,
       domain: "IPV6",
-      question: "Which protocol replaces ARP in IPv6 to resolve Layer 3 IPv6 addresses to Layer 2 MAC addresses?",
+      question: "Which protocol replaces ARP in IPv6 to map Layer 3 IPv6 addresses to Layer 2 MAC addresses?",
       options: ["DHCPv6", "ICMPv6 Neighbor Discovery Protocol (NDP)", "OSPFv3", "IGMPv3"],
       answer: 1,
       explanation: "IPv6 eliminates broadcasts and ARP, using ICMPv6 Neighbor Solicitation (NS) and Neighbor Advertisement (NA) messages within Neighbor Discovery Protocol (NDP).",
-      bookRef: "ISBN 978-0-13-821495-1 — Part VI, Chapter 24: Implementing IPv6 Addressing on Routers"
+      bookRef: "Vol. 1 (ISBN 978-0-13-821495-1) — Part VI, Chapter 24: Implementing IPv6 Addressing on Routers"
     },
+
+    // ================= VOLUME 2 (ISBN 0-13-822139-1) =================
     {
-      id: "Q011",
-      domain: "NETWORK_ACCESS",
-      question: "Which EtherChannel negotiation protocol is an open IEEE standard (802.3ad) rather than Cisco-proprietary?",
-      options: ["PAgP (Port Aggregation Protocol)", "LACP (Link Aggregation Control Protocol)", "VTP (VLAN Trunking Protocol)", "DTP (Dynamic Trunking Protocol)"],
-      answer: 1,
-      explanation: "LACP (IEEE 802.3ad / 802.1AX) is the vendor-neutral standard using Active and Passive modes, whereas PAgP is Cisco-proprietary (Desirable/Auto).",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 10: Implementing EtherChannel"
-    },
-    {
-      id: "Q012",
-      domain: "NETWORK_FUNDAMENTALS",
-      question: "Which cable type is required to connect a host's RJ-45 NIC directly to a standard switch Ethernet port (without Auto-MDIX)?",
-      options: ["Crossover UTP cable", "Straight-through UTP cable", "Rollover console cable", "Single-mode fiber patch cable"],
-      answer: 1,
-      explanation: "Hosts transmit on pins 1 & 2 and receive on pins 3 & 6, while switches receive on pins 1 & 2 and transmit on pins 3 & 6—requiring a straight-through cable.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part I, Chapter 2: Fundamentals of Ethernet LANs"
-    },
-    {
-      id: "Q013",
-      domain: "NETWORK_FUNDAMENTALS",
-      question: "Which TCP mechanism ensures reliable delivery by requiring the receiver to acknowledge received segments and retransmit lost segments?",
-      options: ["Windowing & Positive Acknowledgment with Retransmission (PAR)", "UDP Best-Effort Datagrams", "ICMP Echo Reply", "CSMA/CD Collision Detection"],
-      answer: 0,
-      explanation: "TCP uses sequence numbers, acknowledgment numbers, and sliding window flow control to guarantee ordered, error-free byte-stream delivery.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part I, Chapter 1: Introduction to TCP/IP Networking"
-    },
-    {
-      id: "Q014",
-      domain: "IP_CONNECTIVITY",
-      question: "What is the default Administrative Distance (AD) of an internal EIGRP route vs. an OSPF route in Cisco IOS?",
-      options: ["EIGRP: 90, OSPF: 110", "EIGRP: 110, OSPF: 90", "EIGRP: 100, OSPF: 120", "EIGRP: 1, OSPF: 115"],
-      answer: 0,
-      explanation: "Cisco IOS assigns an AD of 90 to Internal EIGRP, 110 to OSPF, 115 to IS-IS, and 120 to RIP.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part IV, Chapter 16: Configuring IPv4 Static and Connected Routes"
-    },
-    {
-      id: "Q015",
-      domain: "NETWORK_ACCESS",
-      question: "What happens when a switch port configured with 'switchport mode access' and 'switchport voice vlan 50' connects to a Cisco IP Phone with a PC daisy-chained behind it?",
+      id: "V2-001",
+      volume: 2,
+      domain: "IP_SERVICES",
+      question: "In Cisco NAT terminology, what does the 'Inside Global' address represent?",
       options: [
-        "Both PC and Phone traffic are tagged with VLAN 50",
-        "Voice frames are 802.1Q tagged with VLAN 50, while PC data frames remain untagged in the access VLAN",
-        "The port enters err-disabled state due to dual MAC addresses",
-        "DTP negotiates a full 802.1Q trunk carrying all VLANs"
+        "The private RFC 1918 IP address assigned to a host on the internal LAN",
+        "The public, routable IP address that represents an inside host to the external internet",
+        "The private IP address of an external server",
+        "The public IP address of an external web server on the internet"
       ],
       answer: 1,
-      explanation: "Configuring a voice VLAN creates a special multi-VLAN access port where the IP phone tags voice frames with the Voice VLAN ID (CoS priority) while forwarding PC frames untagged.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 8: Implementing Ethernet Virtual LANs"
+      explanation: "Inside Global is the public IP address assigned to an internal host after NAT translation so it can communicate across the public internet.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part II, Chapter 10: Network Address Translation (NAT)"
     },
     {
-      id: "Q016",
-      domain: "IP_CONNECTIVITY",
-      question: "Which OSPF packet type is used to discover neighbors and maintain neighbor adjacencies via multicast 224.0.0.5?",
-      options: ["LSA (Link-State Advertisement)", "Hello Packet", "DBD (Database Description)", "LSU (Link-State Update)"],
-      answer: 1,
-      explanation: "OSPF routers send Hello packets every 10 seconds (on broadcast/P2P links) to multicast address 224.0.0.5 (AllSPFRouters) to discover and verify neighbors.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part V, Chapter 19: Understanding OSPF Concepts"
-    },
-    {
-      id: "Q017",
-      domain: "IPV6",
-      question: "Which compressed representation is valid for the IPv6 address 2001:0DB8:0000:0000:0042:0000:0000:0001?",
-      options: [
-        "2001:DB8::42::1",
-        "2001:DB8::42:0:0:1",
-        "2001:DB8:0:0:42:0:0:1",
-        "Both B and C are valid representations"
-      ],
-      answer: 3,
-      explanation: "Leading zeros in any hextet may be omitted, and ONE contiguous block of all-zero hextets may be replaced with '::'. Using '::' twice (Option A) is illegal because it is ambiguous.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part VI, Chapter 23: IPv6 Addressing and Subnetting"
-    },
-    {
-      id: "Q018",
-      domain: "NETWORK_FUNDAMENTALS",
-      question: "In Cisco IOS CLI, which command saves the active running configuration in RAM to NVRAM so it persists across reboots?",
-      options: ["copy startup-config running-config", "copy running-config startup-config", "write erase", "reload"],
-      answer: 1,
-      explanation: "'copy running-config startup-config' (or 'write memory') copies the active configuration from volatile RAM into non-volatile NVRAM.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part I, Chapter 4: Using the Command-Line Interface"
-    },
-    {
-      id: "Q019",
-      domain: "NETWORK_ACCESS",
-      question: "Which Spanning Tree feature allows an access port connected to an end host to transition immediately to the Forwarding state without waiting 30 seconds?",
-      options: ["BPDU Guard", "Root Guard", "PortFast", "Loop Guard"],
+      id: "V2-002",
+      volume: 2,
+      domain: "IP_SERVICES",
+      question: "Which NAT mechanism allows hundreds of internal private hosts to share a single public IPv4 address simultaneously by tracking unique TCP/UDP source ports?",
+      options: ["Static 1-to-1 NAT", "Dynamic NAT without overload", "PAT (Port Address Translation / NAT Overload)", "Twice NAT"],
       answer: 2,
-      explanation: "PortFast bypasses the Listening and Learning states on access ports connected to end stations, preventing DHCP timeouts during boot.",
-      bookRef: "ISBN 978-0-13-821495-1 — Part II, Chapter 10: Implementing Ethernet Virtual LANs & STP"
+      explanation: "PAT (NAT Overload) maps multiple Inside Local IP addresses to a single Inside Global IP address by translating and tracking unique Layer 4 source port numbers.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part II, Chapter 10: Network Address Translation (NAT)"
     },
     {
-      id: "Q020",
-      domain: "IP_CONNECTIVITY",
-      question: "What is the OSPF reference bandwidth default in Cisco IOS, and how is OSPF interface cost calculated?",
+      id: "V2-003",
+      volume: 2,
+      domain: "IP_SERVICES",
+      question: "Which Syslog severity level (0–7) represents 'Notifications' (normal but significant conditions), and which represents 'Errors'?",
       options: [
-        "10 Mbps; Cost = Interface Bandwidth / Reference Bandwidth",
-        "100 Mbps; Cost = Reference Bandwidth / Interface Bandwidth",
-        "1 Gbps; Cost = Reference Bandwidth / Interface Bandwidth",
-        "10 Gbps; Cost = Interface Bandwidth * 100"
+        "Notifications = Level 5, Errors = Level 3",
+        "Notifications = Level 3, Errors = Level 5",
+        "Notifications = Level 6, Errors = Level 2",
+        "Notifications = Level 4, Errors = Level 1"
+      ],
+      answer: 0,
+      explanation: "Syslog severity levels run 0–7: 0=Emergency, 1=Alert, 2=Critical, 3=Error, 4=Warning, 5=Notification, 6=Informational, 7=Debugging.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part II, Chapter 9: Device Management Protocols (NTP, Syslog, SNMP)"
+    },
+    {
+      id: "V2-004",
+      volume: 2,
+      domain: "IP_SERVICES",
+      question: "Which multicast IPv4 address does HSRPv2 use to exchange Hello messages between active and standby gateway routers?",
+      options: ["224.0.0.2", "224.0.0.102", "224.0.0.18", "224.0.0.5"],
+      answer: 1,
+      explanation: "HSRPv1 uses 224.0.0.2, whereas HSRPv2 uses 224.0.0.102 (and VRRP uses 224.0.0.18).",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part II, Chapter 11: Miscellaneous IP Services (FHRP / HSRP)"
+    },
+    {
+      id: "V2-005",
+      volume: 2,
+      domain: "IP_SERVICES",
+      question: "Which SNMPv3 security level provides both packet authentication (HMAC-MD5/SHA) and payload encryption (AES/DES)?",
+      options: ["noAuthNoPriv", "authNoPriv", "authPriv", "communityReadOnly"],
+      answer: 2,
+      explanation: "SNMPv3 supports three security levels: noAuthNoPriv, authNoPriv (authentication only), and authPriv (both authentication and encryption).",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part II, Chapter 9: Device Management Protocols (SNMP)"
+    },
+    {
+      id: "V2-006",
+      volume: 2,
+      domain: "SECURITY_FUNDAMENTALS",
+      question: "Where should a Standard IPv4 Access Control List (ACL) be placed according to Cisco best practices?",
+      options: [
+        "As close to the source IP address as possible",
+        "As close to the destination as possible",
+        "Only on WAN serial interfaces",
+        "Only on Layer 2 access ports"
       ],
       answer: 1,
-      explanation: "By default, Cisco IOS uses a 100 Mbps (10^8 bps) reference bandwidth. Cost = 100 Mbps / Interface Bandwidth (with any result < 1 rounded up to 1, meaning FastEthernet, Gigabit, and 10Gig all default to Cost 1 unless 'auto-cost reference-bandwidth' is adjusted).",
-      bookRef: "ISBN 978-0-13-821495-1 — Part V, Chapter 20: Implementing OSPF"
-    }
-  ];
-}
-
-/**
- * Generates unique, randomized, non-repeating CCNA subnetting, binary, wildcard, and IOS questions
- * mapped directly to chapters in ISBN 978-0-13-821495-1 to guarantee a full 100-question exam.
- */
-function generateProceduralQuestions(count, examTrack) {
-  const generated = [];
-  const usedSignatures = new Set();
-  const prefixes = [25, 26, 27, 28, 29, 30, 22, 23, 21, 20, 19, 18, 17];
-  let seed = 1;
-
-  while (generated.length < count) {
-    const type = generated.length % 4;
-    const prefix = prefixes[(seed * 7) % prefixes.length];
-    const octet3 = (seed * 13) % 254 + 1;
-    const octet4 = (seed * 29) % 250 + 2;
-    const sig = `${type}-${prefix}-${octet3}-${octet4}`;
-    seed++;
-
-    if (usedSignatures.has(sig)) continue;
-    usedSignatures.add(sig);
-
-    if (type === 0) {
-      // Usable hosts calculation (Part III, Ch. 11-13)
-      const hostBits = 32 - prefix;
-      const usableHosts = Math.pow(2, hostBits) - 2;
-      const wrong1 = Math.pow(2, hostBits);
-      const wrong2 = Math.pow(2, hostBits - 1) - 2;
-      const wrong3 = Math.pow(2, hostBits + 1) - 2;
-
-      const options = shuffleOptions([
-        `${usableHosts.toLocaleString()} usable host addresses`,
-        `${wrong1.toLocaleString()} usable host addresses`,
-        `${Math.max(2, wrong2).toLocaleString()} usable host addresses`,
-        `${wrong3.toLocaleString()} usable host addresses`
-      ], `${usableHosts.toLocaleString()} usable host addresses`);
-
-      generated.push({
-        id: `GEN-${generated.length + 1}`,
-        domain: examTrack === 'ALL' ? 'IP_CONNECTIVITY' : examTrack,
-        question: `How many usable host IPv4 addresses are available in the subnet 172.16.${octet3}.0/${prefix}?`,
-        options: options.list,
-        answer: options.correctIndex,
-        explanation: `A /${prefix} mask leaves ${hostBits} host bits (32 - ${prefix} = ${hostBits}). Subtracting 2 for the network ID and broadcast address gives 2^${hostBits} - 2 = ${usableHosts.toLocaleString()} usable hosts.`,
-        bookRef: "ISBN 978-0-13-821495-1 — Part III, Chapter 12: Analyzing Classless IPv4 Networks"
-      });
-    } else if (type === 1) {
-      // Subnet mask / CIDR conversion (Part III, Ch. 11)
-      const mask = cidrToMask(prefix);
-      const wrongMasks = [
-        cidrToMask(prefix === 30 ? 29 : prefix + 1),
-        cidrToMask(prefix === 17 ? 18 : prefix - 1),
-        cidrToMask(prefix >= 24 ? prefix - 2 : prefix + 2)
-      ];
-      const options = shuffleOptions([mask, ...wrongMasks], mask);
-
-      generated.push({
-        id: `GEN-${generated.length + 1}`,
-        domain: examTrack === 'ALL' ? 'NETWORK_FUNDAMENTALS' : examTrack,
-        question: `What is the dotted-decimal subnet mask equivalent for the CIDR prefix /${prefix} on network 10.${octet3}.${octet4}.0/${prefix}?`,
-        options: options.list,
-        answer: options.correctIndex,
-        explanation: `A /${prefix} prefix sets the first ${prefix} bits to binary 1 and the remaining ${32 - prefix} bits to 0, translating to dotted-decimal ${mask}.`,
-        bookRef: "ISBN 978-0-13-821495-1 — Part III, Chapter 11: Perspectives on IPv4 Subnetting"
-      });
-    } else if (type === 2) {
-      // Wildcard mask for OSPF / ACLs (Part V, Ch. 20)
-      const mask = cidrToMask(prefix);
-      const wildcard = cidrToWildcard(prefix);
-      const options = shuffleOptions([
-        wildcard,
-        mask,
-        cidrToWildcard(prefix === 30 ? 28 : prefix + 1),
-        "0.0.0.255"
-      ], wildcard);
-
-      generated.push({
-        id: `GEN-${generated.length + 1}`,
-        domain: examTrack === 'ALL' ? 'IP_CONNECTIVITY' : examTrack,
-        question: `You are configuring single-area OSPF for interface subnet 192.168.${octet3}.0/${prefix}. Which wildcard mask accurately matches ONLY this subnet?`,
-        options: options.list,
-        answer: options.correctIndex,
-        explanation: `Subtracting the subnet mask (${mask}) from 255.255.255.255 yields the inverse wildcard mask ${wildcard}.`,
-        bookRef: "ISBN 978-0-13-821495-1 — Part V, Chapter 20: Implementing OSPF"
-      });
-    } else {
-      // Network ID calculation for /25 to /30 (Part III, Ch. 13)
-      const subPrefix = 25 + (seed % 6); // 25..30
-      const blockSize = Math.pow(2, 32 - subPrefix);
-      const hostIp = ((seed * 19) % 250) + 1;
-      // Avoid landing right on network/broadcast for clarity
-      const cleanHost = (hostIp % blockSize === 0 || (hostIp + 1) % blockSize === 0) ? hostIp + 2 : hostIp;
-      const safeHost = Math.min(254, cleanHost);
-      const netId = Math.floor(safeHost / blockSize) * blockSize;
-      const correctNet = `10.${octet3}.10.${netId}/${subPrefix}`;
-
-      const options = shuffleOptions([
-        correctNet,
-        `10.${octet3}.10.${Math.max(0, netId - blockSize)}/${subPrefix}`,
-        `10.${octet3}.10.${Math.min(252, netId + blockSize)}/${subPrefix}`,
-        `10.${octet3}.10.0/${subPrefix}`
-      ], correctNet);
-
-      generated.push({
-        id: `GEN-${generated.length + 1}`,
-        domain: examTrack === 'ALL' ? 'IP_CONNECTIVITY' : examTrack,
-        question: `Identify the resident subnet ID for host IP address 10.${octet3}.10.${safeHost}/${subPrefix}.`,
-        options: options.list,
-        answer: options.correctIndex,
-        explanation: `For a /${subPrefix} mask (255.255.255.${256 - blockSize}), the magic-number block size in the 4th octet is ${blockSize}. The highest multiple of ${blockSize} less than or equal to ${safeHost} is ${netId}, making the network ID ${correctNet}.`,
-        bookRef: "ISBN 978-0-13-821495-1 — Part III, Chapter 13: Analyzing Existing Subnets"
-      });
-    }
-  }
-  return generated;
-}
-
-function cidrToMask(prefix) {
-  let mask = [];
-  for (let i = 0; i < 4; i++) {
-    let bits = Math.min(8, Math.max(0, prefix - i * 8));
-    mask.push(256 - Math.pow(2, 8 - bits));
-  }
-  return mask.join('.');
-}
-
-function cidrToWildcard(prefix) {
-  return cidrToMask(prefix).split('.').map(o => 255 - parseInt(o, 10)).join('.');
-}
-
-function shuffleOptions(arr, correctValue) {
-  // Ensure unique option text
-  const unique = Array.from(new Set(arr));
-  while (unique.length < 4) {
-    unique.push(`Option ${unique.length + 1} (Reserved)`);
-  }
-  for (let i = unique.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [unique[i], unique[j]] = [unique[j], unique[i]];
-  }
-  return {
-    list: unique,
-    correctIndex: unique.indexOf(correctValue)
-  };
-}
+      explanation: "Standard ACLs filter solely on Source IP address; placing them near the source blocks traffic to all destinations. Standard ACLs go close to the destination, while Extended ACLs go close to the source.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part I, Chapter 2: Standard IPv4 ACLs"
+    },
+    {
+      id: "V2-007",
+      volume: 2,
+      domain: "SECURITY_FUNDAMENTALS",
+      question: "Which Layer 2 switch security feature intercepts DHCP messages on untrusted ports to build a binding table and stop rogue DHCP servers?",
+      options: ["Dynamic ARP Inspection (DAI)", "DHCP Snooping", "PortFast", "802.1X Supplicant"],
+      answer: 1,
+      explanation: "DHCP Snooping classifies ports as Trusted (uplinks toward legitimate DHCP servers) or Untrusted (host ports), blocking rogue DHCP Offer/ACK packets from untrusted ports and building the DHCP Snooping Binding Database.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part I, Chapter 6: Switch Port Security, DHCP Snooping, and DAI"
+    },
+    {
+      id: "V2-008",
+      volume: 2,
+      domain: "SECURITY_FUNDAMENTALS",
+      question: "Which Layer 2 security mechanism validates incoming ARP packets against the DHCP Snooping Binding Database to defeat ARP spoofing attacks?",
+      options: ["IP Source Guard", "Dynamic ARP Inspection (DAI)", "BPDU Guard", "Storm Control"],
+      answer: 1,
+      explanation: "Dynamic ARP Inspection (DAI) intercepts ARP packets on untrusted ports and drops any packet whose IP-to-MAC mapping does not match the DHCP Snooping binding table.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part I, Chapter 6: Switch Port Security, DHCP Snooping, and DAI"
+    },
+    {
+      id: "V2-009",
+      volume: 2,
+      domain: "SECURITY_FUNDAMENTALS",
+      question: "What is the default Switch Port Security violation mode when an unauthorized MAC address connects to a secured port?",
+      options: ["Protect", "Restrict", "Shutdown", "Warning"],
+      answer: 2,
+      explanation: "By default, Port Security uses 'Shutdown' mode, which immediately places the interface into the err-disabled state, drops all frames, and generates a Syslog/SNMP alert.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part I, Chapter 6: Configuring Switch Port Security"
+    },
+    {
+      id: "V2-010",
+      volume: 2,
+      domain: "SECURITY_FUNDAMENTALS",
+      question: "Which wireless security standard replaces PSK with Simultaneous Authentication of Equals (SAE) to protect against offline dictionary attacks?",
+      options: ["WEP", "WPA2-Personal", "WPA3-Personal", "TKIP"],
+      answer: 2,
+      explanation: "WPA3-Personal introduces SAE (Simultaneous Authentication of Equals), providing forward secrecy and strong resistance against offline brute-force dictionary attacks.",
+      bookRef: "Vol. 2 (ISBN 0-13-822139-1) — Part I, Chapter 7: Wireless LAN Security (WPA2 & WPA3)"
+    },
+    {
+      id: "V2-011",
+      volume: 2,
